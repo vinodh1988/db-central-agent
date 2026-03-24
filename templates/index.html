@@ -1,0 +1,234 @@
+{% extends 'base.html' %}
+{% block content %}
+<header class="hero">
+  <div class="hero-top">
+    <div class="logo-wrap">
+      <i class="fa-solid fa-database"></i>
+      <h1>db-central</h1>
+    </div>
+    <form method="post" action="{{ url_for('reset_context') }}">
+      <button type="submit" class="btn ghost"><i class="fa-solid fa-rotate-left"></i> Reset Context</button>
+    </form>
+  </div>
+  <p>Professional workflow: validate connection, lock schema, inspect schema tree, then query in plain English.</p>
+</header>
+
+<section class="status-strip">
+  <div class="status-card {{ 'done' if has_config else 'pending' }}">
+    <i class="fa-solid fa-1"></i>
+    <span>DB Context {{ 'Ready' if has_config else 'Pending' }}</span>
+  </div>
+  <div class="status-card {{ 'done' if has_schema else 'pending' }}">
+    <i class="fa-solid fa-2"></i>
+    <span>Schema {{ 'Locked' if has_schema else 'Pending' }}</span>
+  </div>
+  <div class="status-card {{ 'done' if has_schema else 'pending' }}">
+    <i class="fa-solid fa-3"></i>
+    <span>Query {{ 'Enabled' if has_schema else 'Locked' }}</span>
+  </div>
+</section>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}
+      <div class="flash {{ category }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+{% if error_message %}
+  <div class="flash error">{{ error_message }}</div>
+{% endif %}
+
+{% if info_message %}
+  <div class="flash info">{{ info_message }}</div>
+{% endif %}
+
+<section class="grid two-col">
+  <article class="card">
+    <h2><i class="fa-solid fa-plug-circle-check"></i> Step 1: Database Configuration</h2>
+    <p class="helper">This is validated immediately with a live connection check. Non-SSL is the default unless you explicitly enable SSL.</p>
+    <form method="post" action="{{ url_for('save_config') }}" class="stack" id="config-form">
+      <label>
+        <span>Database Type</span>
+        <select name="db_type" id="db_type" required>
+          {% for key, meta in db_types.items() %}
+            <option value="{{ key }}" {% if db_config.db_type == key %}selected{% endif %}>{{ meta.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <div id="network-fields" class="stack">
+        <label><span>Host</span><input type="text" name="host" id="host" value="{{ db_config.host or '' }}" autocomplete="off" /></label>
+        <label><span>Port</span><input type="text" name="port" id="port" value="{{ db_config.port or '' }}" inputmode="numeric" pattern="[0-9]+" /></label>
+        <label><span>Database / Service</span><input type="text" name="database" id="database" value="{{ db_config.database or '' }}" autocomplete="off" /></label>
+        <label><span>Username</span><input type="text" name="username" id="username" value="{{ db_config.username or '' }}" autocomplete="off" /></label>
+        <label><span>Password</span><input type="password" name="password" value="{{ db_config.password or '' }}" /></label>
+      </div>
+
+      <div id="sqlite-field">
+        <label><span>SQLite File Path</span><input type="text" name="sqlite_path" id="sqlite_path" value="{{ db_config.sqlite_path or '' }}" autocomplete="off" /></label>
+      </div>
+
+      <label class="check-row" id="ssl-toggle-row">
+        <input type="checkbox" name="use_ssl" id="use_ssl" {% if db_config.use_ssl %}checked{% endif %} />
+        <span>Use SSL/TLS for database connection</span>
+      </label>
+
+      <button type="submit" class="btn primary"><i class="fa-solid fa-floppy-disk"></i> Validate And Save DB Context</button>
+    </form>
+  </article>
+
+  <article class="card">
+    <h2><i class="fa-solid fa-table-list"></i> Step 2: Schema Context</h2>
+    <p class="helper">Schema entry unlocks only after DB context is saved. Once submitted, schema is locked for this context.</p>
+    <form method="post" action="{{ url_for('save_schema') }}" class="stack">
+      <label>
+        <span>Paste tables, columns, relations, and constraints</span>
+        <textarea name="schema_text" rows="14" required {% if not has_config or schema_locked %}disabled{% endif %}>{{ schema_text }}</textarea>
+      </label>
+      <button type="submit" class="btn accent" {% if not has_config or schema_locked %}disabled{% endif %}><i class="fa-solid fa-paste"></i> Save And Lock Schema</button>
+      {% if not has_config %}
+        <div class="inline-note lock"><i class="fa-solid fa-lock"></i> Save DB context to unlock schema entry.</div>
+      {% elif schema_locked %}
+        <div class="inline-note info"><i class="fa-solid fa-circle-check"></i> Schema is locked for this context.</div>
+      {% endif %}
+    </form>
+  </article>
+</section>
+
+{% if has_schema and schema_tree %}
+<section class="card">
+  <h2><i class="fa-solid fa-diagram-project"></i> Schema Tree</h2>
+  <div class="schema-tree-wrap">
+    {% for table in schema_tree %}
+      <details open class="schema-node">
+        <summary><i class="fa-solid fa-table"></i> {{ table.name }}</summary>
+        <div class="schema-subgroup">
+          <h4>Columns</h4>
+          {% if table.columns %}
+            <ul class="node-list">
+              {% for col in table.columns %}
+                <li><i class="fa-solid fa-minus"></i> <code>{{ col.name }}</code>{% if col.type %} <span class="muted">({{ col.type }})</span>{% endif %}</li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted">No columns parsed.</p>
+          {% endif %}
+        </div>
+        <div class="schema-subgroup">
+          <h4>Constraints</h4>
+          {% if table.constraints %}
+            <ul class="node-list">
+              {% for item in table.constraints %}
+                <li><i class="fa-solid fa-link"></i> {{ item }}</li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted">No explicit constraints parsed.</p>
+          {% endif %}
+        </div>
+      </details>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2><i class="fa-solid fa-wand-magic-sparkles"></i> Step 3: Query In Plain English</h2>
+  <p class="helper">This step is enabled only when schema exists and is rendered as a tree.</p>
+  <form method="post" action="{{ url_for('run_query') }}" class="stack">
+    <label>
+      <span>Your question</span>
+      <textarea name="question_text" rows="4" placeholder="Example: show top 10 customers by total order value in the last 30 days" {% if not has_schema %}disabled{% endif %}>{{ question_text }}</textarea>
+    </label>
+    <button type="submit" class="btn run" {% if not has_schema %}disabled{% endif %}><i class="fa-solid fa-play"></i> Generate SQL And Run</button>
+    {% if not has_schema %}
+      <div class="inline-note lock"><i class="fa-solid fa-lock"></i> Save schema first to unlock querying.</div>
+    {% endif %}
+  </form>
+</section>
+
+{% if generated_sql %}
+<section class="card">
+  <h2><i class="fa-solid fa-code"></i> Generated SQL</h2>
+  <pre class="sql-block">{{ generated_sql }}</pre>
+</section>
+{% endif %}
+
+{% if result_columns and result_rows %}
+<section class="card">
+  <h2><i class="fa-solid fa-chart-column"></i> Query Results</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          {% for column in result_columns %}
+            <th>{{ column }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in result_rows %}
+          <tr>
+            {% for column in result_columns %}
+              <td>{{ row[column] }}</td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<script>
+  const defaults = {
+    sqlite: { default_port: '' },
+    postgresql: { default_port: '5432' },
+    mysql: { default_port: '3306' },
+    mssql: { default_port: '1433' },
+    oracle: { default_port: '1521' }
+  };
+  const dbTypeSelect = document.getElementById('db_type');
+  const configForm = document.getElementById('config-form');
+  const networkFields = document.getElementById('network-fields');
+  const sqliteField = document.getElementById('sqlite-field');
+  const sslToggleRow = document.getElementById('ssl-toggle-row');
+  const portInput = document.getElementById('port');
+  const hostInput = document.getElementById('host');
+  const databaseInput = document.getElementById('database');
+  const usernameInput = document.getElementById('username');
+  const sqlitePathInput = document.getElementById('sqlite_path');
+
+  function toggleFields() {
+    const dbType = dbTypeSelect.value;
+    const isSqlite = dbType === 'sqlite';
+    networkFields.style.display = isSqlite ? 'none' : 'grid';
+    sqliteField.style.display = isSqlite ? 'block' : 'none';
+    sslToggleRow.style.display = isSqlite ? 'none' : 'flex';
+
+    if (!isSqlite && !portInput.value) {
+      portInput.value = defaults[dbType].default_port || '';
+    }
+
+    hostInput.required = !isSqlite;
+    portInput.required = !isSqlite;
+    databaseInput.required = !isSqlite;
+    usernameInput.required = !isSqlite;
+    sqlitePathInput.required = isSqlite;
+  }
+
+  configForm.addEventListener('submit', function (event) {
+    const isSqlite = dbTypeSelect.value === 'sqlite';
+    if (!isSqlite && !/^[0-9]+$/.test(portInput.value.trim())) {
+      event.preventDefault();
+      portInput.focus();
+      alert('Port must be numeric.');
+    }
+  });
+
+  dbTypeSelect.addEventListener('change', toggleFields);
+  toggleFields();
+</script>
+{% endblock %}

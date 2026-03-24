@@ -1,0 +1,109 @@
+MySQL restore instructions for db_central_demo
+
+Files in this folder
+- 01_schema_description.txt: human-readable schema overview.
+- 02_table_creation_mysql.sql: database and table creation script.
+- 03_data_insertion_mysql.sql: sample data load script.
+
+Prerequisites
+- MySQL 8.0 or later installed.
+- Access to a MySQL server.
+- A MySQL user with permission to create databases, tables, and insert data.
+
+Recommended restore order
+1. Run 02_table_creation_mysql.sql
+2. Run 03_data_insertion_mysql.sql
+
+Option 1: Restore using MySQL command line
+
+Step 1: Open terminal in this schema folder.
+
+Step 2: Run the table creation script.
+
+Windows example:
+mysql -u root -p < 02_table_creation_mysql.sql
+
+Step 3: Run the data insertion script.
+
+Windows example:
+mysql -u root -p db_central_demo < 03_data_insertion_mysql.sql
+
+Notes
+- After the first command, MySQL will create the database `db_central_demo` automatically.
+- The second command targets the created database explicitly.
+
+Option 2: Restore from inside the MySQL shell
+
+Step 1: Start MySQL.
+
+mysql -u root -p
+
+Step 2: Run the creation script.
+
+source D:/new-projects/db-central/schema/02_table_creation_mysql.sql;
+
+Step 3: Run the data script.
+
+source D:/new-projects/db-central/schema/03_data_insertion_mysql.sql;
+
+Important
+- In MySQL `source`, use forward slashes in the file path.
+- If your path is different, replace it with the correct absolute path.
+
+Option 3: Restore using MySQL Workbench
+
+1. Open MySQL Workbench and connect to your server.
+2. Open and execute 02_table_creation_mysql.sql.
+3. Confirm the database `db_central_demo` is created.
+4. Open and execute 03_data_insertion_mysql.sql.
+5. Refresh the schema navigator.
+
+Validation queries
+
+Use these queries after restore:
+
+SHOW DATABASES LIKE 'db_central_demo';
+USE db_central_demo;
+SHOW TABLES;
+
+SELECT COUNT(*) AS customers_count FROM customers;
+SELECT COUNT(*) AS orders_count FROM orders;
+SELECT COUNT(*) AS products_count FROM products;
+
+Expected dataset shape
+- customers: 120
+- customer_addresses: 240
+- categories: 10
+- suppliers: 10
+- products: 80
+- warehouses: 5
+- orders: 320
+- order_items: 960
+- payments: 320
+- inventory_movements: 500
+- shipments: generated for orders in Confirmed, Shipped, or Delivered status
+
+Common issues
+
+1. ERROR 1045 access denied
+- Check username and password.
+- Confirm the user has privileges to create schema objects.
+
+2. ERROR 1064 syntax error
+- Confirm you are using MySQL 8.0+.
+- The data script uses recursive CTEs.
+
+3. Foreign key errors
+- Run the files in the correct order.
+- Do not run the data script before the table creation script.
+
+4. `mysql` command not found
+- Add MySQL `bin` directory to PATH, or run using the full executable path.
+
+Example with full path on Windows
+"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p < 02_table_creation_mysql.sql
+
+Clean rebuild
+
+If you want a fresh rebuild, rerun 02_table_creation_mysql.sql first.
+It drops and recreates all tables in dependency-safe order.

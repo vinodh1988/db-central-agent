@@ -1,0 +1,158 @@
+db-central sample MySQL schema
+
+Purpose
+- This sample schema models a mid-sized commerce and fulfillment business.
+- It is designed for natural-language-to-SQL testing in db-central.
+- The schema includes customers, addresses, product catalog, suppliers, warehouses, orders, order items, payments, shipments, and inventory movements.
+
+Database name
+- db_central_demo
+
+Entity overview
+
+1. customers
+- Stores customer master records.
+- One customer can have many addresses.
+- One customer can have many orders.
+
+Important columns
+- customer_id: primary key.
+- customer_code: human-friendly unique code.
+- first_name, last_name, email, phone.
+- customer_segment: Retail, SMB, Enterprise.
+- status: Active, Inactive.
+- created_at: timestamp when the customer was added.
+
+2. customer_addresses
+- Stores billing and shipping addresses for customers.
+- Many addresses can belong to one customer.
+
+Important columns
+- address_id: primary key.
+- customer_id: foreign key to customers.
+- address_type: Billing or Shipping.
+- city, state, postal_code, country.
+- is_default: marks a default address.
+
+3. categories
+- Product classification hierarchy flattened to a single level for simplicity.
+- Used by products.
+
+Important columns
+- category_id: primary key.
+- category_name: unique name.
+
+4. suppliers
+- Third-party suppliers that provide products.
+- One supplier can provide many products.
+
+Important columns
+- supplier_id: primary key.
+- supplier_code: unique code.
+- supplier_name, contact_name, email, phone.
+- country.
+
+5. products
+- Product catalog sold to customers.
+- Linked to categories and suppliers.
+
+Important columns
+- product_id: primary key.
+- sku: unique stock-keeping unit.
+- product_name.
+- category_id: foreign key to categories.
+- supplier_id: foreign key to suppliers.
+- unit_price, cost_price.
+- status: Active, Discontinued.
+
+6. warehouses
+- Physical storage and fulfillment locations.
+- Used by shipments and inventory movements.
+
+Important columns
+- warehouse_id: primary key.
+- warehouse_code: unique code.
+- warehouse_name, city, state, country.
+
+7. orders
+- Sales order header.
+- Connected to customers and optional billing/shipping addresses.
+
+Important columns
+- order_id: primary key.
+- order_number: unique business order number.
+- customer_id: foreign key to customers.
+- order_date.
+- order_status: Pending, Confirmed, Shipped, Delivered, Cancelled.
+- subtotal_amount, tax_amount, shipping_amount, discount_amount, total_amount.
+
+8. order_items
+- Line items belonging to an order.
+- Each line references a product.
+
+Important columns
+- order_item_id: primary key.
+- order_id: foreign key to orders.
+- product_id: foreign key to products.
+- quantity, unit_price, discount_amount, line_total.
+
+9. payments
+- Captures payment activity against orders.
+- One order can have one or multiple payments.
+
+Important columns
+- payment_id: primary key.
+- order_id: foreign key to orders.
+- payment_method: Card, Bank Transfer, UPI, Wallet.
+- payment_status: Paid, Pending, Failed, Refunded.
+- paid_amount, payment_date, transaction_reference.
+
+10. shipments
+- Shipment records for orders.
+- Each shipment is linked to one warehouse and one order.
+
+Important columns
+- shipment_id: primary key.
+- shipment_number: unique shipment code.
+- order_id: foreign key to orders.
+- warehouse_id: foreign key to warehouses.
+- carrier_name, tracking_number.
+- shipment_status: Packed, In Transit, Delivered, Returned.
+
+11. inventory_movements
+- Tracks stock changes by product and warehouse.
+- Useful for inventory analytics.
+
+Important columns
+- movement_id: primary key.
+- product_id: foreign key to products.
+- warehouse_id: foreign key to warehouses.
+- movement_type: IN, OUT, ADJUSTMENT.
+- quantity_change.
+- reference_type: Purchase, Sale, Return, Audit.
+- reference_id: optional numeric reference.
+
+Relationship summary
+- customers 1 -> many customer_addresses
+- customers 1 -> many orders
+- categories 1 -> many products
+- suppliers 1 -> many products
+- orders 1 -> many order_items
+- orders 1 -> many payments
+- orders 1 -> many shipments
+- products 1 -> many order_items
+- products 1 -> many inventory_movements
+- warehouses 1 -> many shipments
+- warehouses 1 -> many inventory_movements
+
+Analytics examples this schema supports
+- Top customers by revenue.
+- Best-selling products by quantity or revenue.
+- Order trends by month.
+- Shipment performance by warehouse or carrier.
+- Payment success rates by method.
+- Inventory movement history by product.
+
+MySQL notes
+- The companion SQL files target MySQL 8.0+.
+- The data insertion script uses recursive CTEs to generate hundreds of realistic records efficiently.
